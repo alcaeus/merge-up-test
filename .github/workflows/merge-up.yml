@@ -5,8 +5,17 @@ on:
     branches:
       - v*.*
 
+# Enable GITHUB_TOKEN to push to repository and create a PR
+permissions:
+  contents: write
+  pull-requests: write
+
 env:
-  GH_TOKEN: ${{ secrets.MERGE_UP_TOKEN }}
+  GH_TOKEN: ${{ github.token }}
+
+# Don't let two runs for the same branch open two pull requests
+concurrency:
+  group: merge-up-${{ github.ref }}
 
 jobs:
   merge-up:
@@ -15,17 +24,28 @@ jobs:
 
     steps:
       - name: Checkout
-        id: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          token: ${{ secrets.MERGE_UP_TOKEN }}
 
       - name: Create pull request
         id: create-pull-request
-        uses: alcaeus/automatic-merge-up-action@enable-auto-merge
+        uses: alcaeus/automatic-merge-up-action@237f73c94f04d6366332285b564133bffefe4e17
         with:
           ref: ${{ github.ref_name }}
           branchNamePattern: 'v<major>.<minor>'
           fallbackBranch: 'main'
           enableAutoMerge: true
+          assignApprover: true
+
+      - name: Print outputs
+        env:
+          PR_URL: ${{ steps.create-pull-request.outputs.pullRequestUrl }}
+          BRANCH: ${{ steps.create-pull-request.outputs.branchName }}
+          TARGET: ${{ steps.create-pull-request.outputs.targetBranch }}
+          CONFLICTS: ${{ steps.create-pull-request.outputs.hasConflicts }}
+        run: |
+          echo "pullRequestUrl=$PR_URL"
+          echo "branchName=$BRANCH"
+          echo "targetBranch=$TARGET"
+          echo "hasConflicts=$CONFLICTS"
